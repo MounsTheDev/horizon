@@ -421,6 +421,9 @@ impl Game<'_> {
         }
     }
     pub(super) fn draw_pause_menu(&mut self, batch: &mut HudBatch) {
+        // The world is paused here and the client tick doesn't run: the share
+        // started from this menu keeps being read while it is up.
+        self.tick_internet_share();
         let friends = self.friends_shown();
         let reporting = self.player_reporting_active();
         let atlas = &self.gui.atlas;

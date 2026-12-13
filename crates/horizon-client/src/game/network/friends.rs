@@ -204,6 +204,10 @@ impl Game<'_> {
     /// new codes and sessions are read while it is drawn.
     pub(super) fn draw_friends_screen(&mut self, batch: &mut HudBatch) {
         self.tick_friends();
+        // The world is paused under this screen, so the client tick — where
+        // the internet share is polled — doesn't run: without this the address
+        // it started for never reaches the chat.
+        self.tick_internet_share();
         let view = self.friends_view();
         horizon_client::widgets::begin_screen(|| {
             horizon_client::widgets::ScreenInfo::new("friends", friends_screen::TITLE)
