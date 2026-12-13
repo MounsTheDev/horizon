@@ -905,6 +905,27 @@ impl Drop for Session {
 /// everything after is a plain join.
 pub const FRIEND: &str = tunnel::PREFIX;
 
+/// Whether `address` is a share-on-the-internet join code (`hzn1-…`): the
+/// open world's address plus a secret, dialled over iroh instead of a socket
+/// (game/network/internet_share.rs, docs/internet-lan-sharing.md). Always
+/// false without the `internet-share` feature, so an address typed into
+/// Direct Connection is a server address there, as before.
+///
+/// These are handled here rather than through a hook's [`tunnel::Resolver`]:
+/// the transport is the engine's own crate, and, like Play with Friends,
+/// hosting needs no hook (the host end dials the LAN port over loopback).
+pub fn is_share(address: &str) -> bool {
+    #[cfg(feature = "internet-share")]
+    {
+        horizon_lan_iroh::is_code(address)
+    }
+    #[cfg(not(feature = "internet-share"))]
+    {
+        let _ = address;
+        false
+    }
+}
+
 /// Whether `code` is an invite code; with `full`, only a full one (a short
 /// relay code could also be a host name). Without a resolver nothing is one.
 pub fn is_invite(code: &str, full: bool) -> bool {
@@ -930,6 +951,10 @@ thread_local! {
 /// An address as players and logs see it: a friend's invite code stays
 /// out of it (its secret is in there).
 pub fn shown_address(address: &str) -> String {
+    if is_share(address) {
+        // The share's secret is in the code, as a friend's invite's is.
+        return "Friend's world (shared link)".to_owned();
+    }
     match address.strip_prefix(FRIEND) {
         Some(code) => match horizon_hooks::engine::tunnel().and_then(|r| r.nameplate(code)) {
             Some(nameplate) => format!("Friend's world ({nameplate}-****)"),
@@ -994,6 +1019,32 @@ fn join_friend(
         .open(code, friends_relay_setting(), &mut progress)
         .map_err(Reason::plain)?;
     Ok(("127.0.0.1".to_owned(), opened.port, opened.token))
+}
+
+/// Reach a world shared on the internet from its code (`hzn1-…`) and hand the
+/// session the loopback port iroh exposes it on, which is then joined like
+/// any local server (docs/internet-lan-sharing.md). The tunnel keeps itself
+/// alive for as long as the join lasts.
+#[cfg(feature = "internet-share")]
+fn join_share(
+    code: &str,
+    lang: &Language,
+    send: &ingress::Producer<Event>,
+) -> Result<(String, u16, Vec<u8>), Reason> {
+    status(send, &tr(lang, "horizon.multiplayer.finding_friend"));
+    let joined = horizon_lan_iroh::join(code, PROTOCOL_VERSION, horizon_protocol::GAME_VERSION)
+        .map_err(|e| Reason::plain(e.to_string()))?;
+    let key = if joined.direct {
+        "horizon.multiplayer.connected_friend_direct"
+    } else {
+        "horizon.multiplayer.connected_friend_relay"
+    };
+    status(send, &tr(lang, key));
+    let port = joined.port;
+    // The session outlives this call and nothing here could hold a handle to
+    // the tunnel, so it holds itself until the connection ends.
+    joined.detach();
+    Ok(("127.0.0.1".to_owned(), port, Vec::new()))
 }
 
 fn status(send: &ingress::Producer<Event>, text: &str) {
@@ -1269,8 +1320,13 @@ fn run(
     let (host, port, mut c) = if let Some(pipe) = local {
         (address.to_owned(), 0, Connection::local(pipe))
     } else {
+        // `friend:` and `hzn1-` addresses both end on a loopback port, which
+        // `connect_tcp` reaches as plain TCP rather than a server address.
+        let tunnelled = address.starts_with(FRIEND) || is_share(address);
         let (host, port, token) = match address.strip_prefix(FRIEND) {
             Some(code) => join_friend(code, lang, send)?,
+            #[cfg(feature = "internet-share")]
+            None if is_share(address) => join_share(address, lang, send)?,
             None => {
                 let target = if lan {
                     lan_target(address)
@@ -1301,18 +1357,15 @@ fn run(
                 (target.0, target.1, Vec::new())
             }
         };
-        let (mut c, host, port) =
-            connect_tcp(&host, port, address.starts_with(FRIEND), READ_TIMEOUT)
-                .map_err(|e| connect_failed(&e, lang))?;
+        let (mut c, host, port) = connect_tcp(&host, port, tunnelled, READ_TIMEOUT)
+            .map_err(|e| connect_failed(&e, lang))?;
         // The tunnel's port takes only the client that sends its token first.
         if !token.is_empty() {
             c.writer
                 .write_raw(&token)
                 .map_err(|e| Reason::plain(e.to_string()))?;
         }
-        if !address.starts_with(FRIEND)
-            && let Some(version) = older_server(address)
-        {
+        if !tunnelled && let Some(version) = older_server(address) {
             log::info!("Joining {address} as a {} server", version.name());
             c.adapt(version);
         }

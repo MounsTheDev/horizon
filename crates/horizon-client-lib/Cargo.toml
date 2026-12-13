@@ -58,6 +58,10 @@ horizon-shaders = { path = "../horizon-shaders" }
 horizon-shader-api = { path = "../horizon-shader-api" }
 # The narrator (GameNarrator): text-to-speech of chat, system messages and screens.
 horizon-narrator = { path = "../horizon-narrator" }
+# Share on the internet: the iroh tunnel in front of the LAN port (net.rs's `is_share`). The game
+# crate turns it on with its own `internet-share`; the server build leaves it off, and then a
+# `hzn1-` address is refused like any other text that isn't a server address.
+horizon-lan-iroh = { path = "../horizon-lan-iroh", optional = true }
 # Horizon mods: sandboxed WebAssembly components, off unless installed and turned on (docs/modding/src/how-to/content-mods.md).
 # Their runtime is the `mods` feature.
 # Keep `horizon-mod-package` features aligned with `horizon-client` so alternating client and
@@ -149,6 +153,8 @@ tracker-send-bench = []
 # Sound output. Without it (and `controllers`) the program links neither libasound nor libudev on
 # Linux: the server build (`--no-default-features`, released as horizon-engine; docs/server.md).
 audio = ["horizon-client-render/audio"]
+# Share on the internet: a shared world's code (`hzn1-…`) joins through iroh (docs/internet-lan-sharing.md).
+internet-share = ["dep:horizon-lan-iroh"]
 # Controllers: gilrs, and the DualSense's own output. Without it only `horizon-ctl pad`'s virtual pad.
 controllers = ["dep:gilrs", "horizon-client-input/controllers"]
 # Records the call sites of mob random draws (`mob_ai_probe` traces).

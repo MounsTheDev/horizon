@@ -1394,6 +1394,8 @@ impl Game<'_> {
             };
             if closed {
                 self.friends_lan_closed();
+                #[cfg(feature = "internet-share")]
+                self.internet_share_lan_closed();
             }
             if closed && announce && self.integrated.is_some() {
                 self.system_message(Text::translate(
@@ -1404,6 +1406,8 @@ impl Game<'_> {
             return;
         }
         self.friends_lan_closed();
+        #[cfg(feature = "internet-share")]
+        self.internet_share_lan_closed();
         self.native_players_leaving();
         if self.lan.is_none() {
             return;

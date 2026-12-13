@@ -60,6 +60,7 @@ members = [
     "crates/horizon-perf",
     "crates/horizon-perf-share",
     "crates/horizon-friends",
+    "crates/horizon-lan-iroh",
     "crates/horizon-relay",
     "crates/horizon-mod-package",
     "crates/horizon-mod-wasm",
@@ -123,6 +124,9 @@ naga = { path = "third_party/naga" }
 # game died before main on CPUs without it (Core 2, #7264; THIRD_PARTY_NOTICES.md). Drop this and
 # the folder once a libmimalloc-sys release has microsoft/mimalloc#1291's fix.
 libmimalloc-sys = { path = "third_party/libmimalloc-sys" }
+# iroh 1.6.0 without its cdylib: the DLL's export table overflows MinGW's
+# ordinal limit on Windows GNU targets (third_party/iroh/README.horizon.md).
+iroh = { path = "third_party/iroh" }
 
 # Line tables keep file:line in backtraces; full debug info made every
 # example and test binary hundreds of megabytes and slow to link.

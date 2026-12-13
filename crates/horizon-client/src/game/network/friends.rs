@@ -237,8 +237,29 @@ impl Game<'_> {
                     ));
                 }
             }
-            Action::Copy => self.friends_copy(),
+            Action::Copy => {
+                // While the internet share is on, "Copy Address" copies the
+                // address's join code, which is what a friend can join by.
+                #[cfg(feature = "internet-share")]
+                if self.internet_share.is_some() {
+                    self.internet_share_copy();
+                    return;
+                }
+                self.friends_copy()
+            }
             Action::Stop => self.friends_stop(),
+            Action::ShareInternet => {
+                #[cfg(feature = "internet-share")]
+                if let Err(e) = self.internet_share_start() {
+                    self.system_message(Text::literal(format!(
+                        "Couldn't share on the internet: {e}"
+                    )));
+                }
+            }
+            Action::StopInternet => {
+                #[cfg(feature = "internet-share")]
+                self.internet_share_stop();
+            }
             // The system browser, as the folder buttons open their folders.
             Action::Help => {
                 if let Some(url) = &view.help {
@@ -293,9 +314,18 @@ impl Game<'_> {
             state.verdict,
             Some(reach::Verdict::Mapped(_) | reach::Verdict::Public)
         ) || state.short.is_some();
+        #[cfg(feature = "internet-share")]
+        let (internet, internet_status) = (
+            self.internet_share.is_some(),
+            self.internet_share_status(),
+        );
+        #[cfg(not(feature = "internet-share"))]
+        let (internet, internet_status) = (false, None);
         FriendsView {
             shown: true,
             sharing: true,
+            internet,
+            internet_status,
             code: s.code.clone(),
             status,
             reachable,

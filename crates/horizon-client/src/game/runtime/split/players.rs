@@ -39,7 +39,9 @@ fn local_ip(ip: std::net::IpAddr) -> bool {
 /// and needs all of them local; a friend's invite or an address that doesn't resolve isn't.
 fn local_server(address: &str) -> bool {
     use std::net::ToSocketAddrs;
-    if address.starts_with(horizon_client::net::FRIEND) {
+    // A friend's invite and a shared world's code are both someone else's
+    // computer, whatever the loopback port the tunnel joins through.
+    if address.starts_with(horizon_client::net::FRIEND) || horizon_client::net::is_share(address) {
         return false;
     }
     let Some((host, port)) = horizon_protocol::servers::parse_address(address) else {

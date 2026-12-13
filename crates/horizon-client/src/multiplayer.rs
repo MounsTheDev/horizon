@@ -957,7 +957,7 @@ impl Screen {
                     quarter(h) + 96.0 + 12.0,
                     200.0,
                     &crate::lang::get_or("selectServer.select", "Join Server"),
-                    servers::is_valid_address(address),
+                    joinable(address),
                     52,
                 ),
                 b(
@@ -1699,7 +1699,7 @@ impl Screen {
     pub fn confirm(&self) -> Outcome {
         match self {
             Self::Page(form) => form.confirm(),
-            Self::Direct { address } if servers::is_valid_address(address) => Outcome::Connect {
+            Self::Direct { address } if joinable(address) => Outcome::Connect {
                 address: direct_address(address),
                 lan: false,
                 server_name: None,
@@ -2348,9 +2348,11 @@ impl Screen {
 /// `JoinMultiplayerScreen.directJoinCallback`: an address no entry has, shown
 /// or hidden (`ServerList.get`), gets a hidden one named
 /// `selectServer.defaultName`, which keeps the server's resource pack and Code
-/// of Conduct answers. A friend's invite gets none.
+/// of Conduct answers. A friend's invite and a shared world's code get none:
+/// their secret would land in servers.dat, and a share's secret changes every
+/// time the world is shared.
 pub fn remember_direct_join(saves: &Path, address: &str) {
-    if address.starts_with(crate::net::FRIEND) {
+    if address.starts_with(crate::net::FRIEND) || crate::net::is_share(address) {
         return;
     }
     let file = servers_file(saves);
@@ -2371,9 +2373,21 @@ pub(crate) fn direct_address(address: &str) -> String {
     let code: String = address.chars().filter(|c| !c.is_whitespace()).collect();
     if crate::net::is_invite(&code, true) {
         format!("{}{code}", crate::net::FRIEND)
+    } else if crate::net::is_share(&code) {
+        // A share code's groups are separated by dashes a paste can lose;
+        // spaces inside it are never part of it.
+        code
     } else {
         address.trim().to_owned()
     }
+}
+
+/// Whether Direct Connection may join what was typed: a server address vanilla
+/// accepts, or a share-on-the-internet code (`hzn1-…`). A code is longer than
+/// a DNS label, so `ServerAddress.isValidAddress` refuses it even though it
+/// joins fine (docs/internet-lan-sharing.md).
+fn joinable(address: &str) -> bool {
+    servers::is_valid_address(address) || crate::net::is_share(address)
 }
 /// Y positions on the disconnect screen.
 struct DisconnectedLayout {
@@ -2647,6 +2661,44 @@ mod tests {
                 "confirm: {address}"
             );
         }
+    }
+
+    /// A share-on-the-internet code is longer than a DNS label, so
+    /// `ServerAddress.isValidAddress` refuses what actually joins; Direct
+    /// Connection takes it anyway, and keeps its secret out of servers.dat.
+    #[test]
+    fn direct_connection_joins_a_share_code_without_saving_it() {
+        let code = "hzn1-ybndr-fg8ej-kmcpq-xot1u-wisza-345h7-69yb8-ndrfg-8ejkm-\
+                    cpqxo-t1uwi-sza34-5h769-ybndr-fg8ej-22";
+        let pasted = format!("  {}  ", code.replace('-', " - "));
+        let direct = Screen::Direct {
+            address: pasted.clone(),
+        };
+        let join = direct
+            .buttons(427.0, 240.0)
+            .iter()
+            .find(|b| b.5 == 52)
+            .map(|b| b.4);
+        assert_eq!(join, Some(true), "Join Server is active for a share code");
+        let Outcome::Connect { address, lan } = direct.confirm() else {
+            panic!("a share code connects");
+        };
+        assert_eq!(address, code, "the spaces a paste adds are dropped");
+        assert!(!lan);
+
+        let saves = std::env::temp_dir().join(format!(
+            "horizon-share-remember-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&saves);
+        std::fs::create_dir_all(&saves).unwrap();
+        remember_direct_join(&saves, &direct_address(&pasted));
+        assert!(
+            !servers_file(&saves).exists(),
+            "a share code is not written to servers.dat"
+        );
+        std::fs::remove_dir_all(&saves).ok();
     }
 
     #[test]

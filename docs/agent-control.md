@@ -133,6 +133,7 @@ passes on without checking it).
 | Join a server or an invite code, leave | Multiplayer | yes | yes | `connect`, `disconnect` |
 | Open to LAN | Pause > Open to LAN | yes | yes | `lan open\|close\|status` |
 | Play with Friends: host, stop, status | Pause | yes | yes | `friends host\|stop\|status` |
+| Share the world on the internet: share, stop, status | Pause > Play with Friends | yes | yes | `internet share\|stop\|status` |
 | Vanilla options, every page | Options | yes | yes | `options-get`, `options-set` (all of options.txt, typed) |
 | Horizon Settings: Extras, PvP & HUD, AI Agent; the graphics screen (Video Settings); Controller (Controls) | Horizon Settings, Video Settings, Controls | yes | yes | `options horizon\|graphics\|extras\|agent...`, then `ui`/`click`/`set` |
 | Agent control on or off, status, connection details | Horizon Settings > AI Agent | yes | yes | `options horizon`, the page's widgets (`ai-agent`) |
@@ -297,7 +298,7 @@ turn the switch off.
   (`horizon_mcp::mark_untrusted`). The first block stays the data, so parsers are unaffected.
 - **Ask before reaching out.** A command that sends data or reaches other people carries
   `openWorldHint`, and its description says "only when the player asks". In the game these are
-  `connect`, `lan`, `friends`, `chat` and `command`; in the launcher, `data allow`, `data send`,
+  `connect`, `lan`, `friends`, `internet`, `chat` and `command`; in the launcher, `data allow`, `data send`,
   `data bug`, `data benchmark`, `servers create` and `share-log` (`cli_tools::OPEN_WORLD`).
   `play`'s `join` and `server` arguments say the same. `bug-report` writes a local file; opt-in data
   collection is off until the player enables it ([Opt-in data collection](telemetry.md)).

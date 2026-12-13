@@ -601,6 +601,9 @@ impl Game<'_> {
         if let Some(value) = self.friends_control(&words)? {
             return Ok(Some(value));
         }
+        if let Some(value) = self.internet_share_control(&words)? {
+            return Ok(Some(value));
+        }
         if let Some(value) = self.studio_control(&words)? {
             return Ok(Some(value));
         }

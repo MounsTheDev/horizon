@@ -136,7 +136,8 @@ impl Game<'_> {
                     || remote
                         .session
                         .address
-                        .starts_with(horizon_client::net::FRIEND) =>
+                        .starts_with(horizon_client::net::FRIEND)
+                    || horizon_client::net::is_share(&remote.session.address) =>
             {
                 None
             }

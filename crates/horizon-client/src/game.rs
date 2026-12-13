@@ -1890,6 +1890,9 @@ struct Game<'a> {
     /// The open world is shared behind an invite code (game/network/friends.rs).
     #[cfg(feature = "friends")]
     friends: Option<friends::Sharing>,
+    /// The open world is shared on the internet through iroh (game/network/internet_share.rs).
+    #[cfg(feature = "internet-share")]
+    internet_share: Option<internet_share::Sharing>,
     /// The Social Interactions screen and the players whose chat is hidden (game/network/social.rs).
     social: social::Social,
     world_options: Option<lan_screen::WorldOptions>,
@@ -5125,6 +5128,8 @@ impl Game<'_> {
             log.extend(held);
         }
         span("tick_friends", || self.tick_friends());
+        #[cfg(feature = "internet-share")]
+        span("tick_internet_share", || self.tick_internet_share());
         horizon_client::spans::time("tick_sleep", || self.tick_sleep());
         span("sleep_status", || self.announce_sleep_status());
         span("sleep_status", || self.free_left_beds());
@@ -12167,6 +12172,8 @@ impl<'a> Game<'a> {
             game_tests: game_tests::GameTests::default(),
             #[cfg(feature = "friends")]
             friends: None,
+            #[cfg(feature = "internet-share")]
+            internet_share: None,
             social: Default::default(),
             debug_keys: Default::default(),
             debug_charts: Default::default(),

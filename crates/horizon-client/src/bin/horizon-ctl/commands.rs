@@ -310,7 +310,7 @@ pub const UNTRUSTED: &[&str] = &[
     "lan",
 ];
 /// MCP tools that reach other players or the network (`openWorldHint`): only when the player asks.
-pub const OPEN_WORLD: &[&str] = &["connect", "lan", "friends", "chat", "command"];
+pub const OPEN_WORLD: &[&str] = &["connect", "lan", "friends", "internet", "chat", "command"];
 
 macro_rules! cmd {
     ($name:expr, $group:ident, $usage:expr, $summary:expr, $details:expr, [$($ex:expr),* $(,)?], $params:expr, mcp: $mcp:expr, local: $local:expr, reply: $reply:expr) => {
@@ -592,6 +592,9 @@ pub const COMMANDS: &[Cmd] = &[
     cmd!("friends", Multiplayer, "friends host|stop|status", "Play with Friends: share the open world behind an invite code, stop, or see who joined",
         "status gives the code: share it only when the player asks. Friends join with connect friend:CODE.",
         ["horizon-ctl friends host", "horizon-ctl friends status"], &[p("action", Ty::Enum(&["host", "stop", "status"]), "what to do")], mcp: true, local: false),
+    cmd!("internet", Multiplayer, "internet share|stop|status", "share the open world on the internet behind an iroh address, with no port forwarding, stop, or see its route and guests",
+        "status gives the join code (hzn1-...), which friends paste into Direct Connection: share it only when the player asks. iroh punches a direct path and falls back to a relay, so it works behind CGNAT.",
+        ["horizon-ctl internet share", "horizon-ctl internet status"], &[p("action", Ty::Enum(&["share", "stop", "status"]), "what to do")], mcp: true, local: false),
     // World
     cmd!("give", World, "give ITEM [COUNT]", "add items to the inventory", "", ["horizon-ctl give oak_log 16"],
         &[p("item", Ty::Str, "item id"), opt("count", Ty::Int, "how many (default 1)")], mcp: true, local: false),

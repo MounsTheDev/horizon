@@ -39,6 +39,10 @@ pub struct FriendsView {
     pub notice: Option<String>,
     /// The code was just copied.
     pub copied: bool,
+    /// "Share on the internet" (the `internet-share` feature): whether it is
+    /// running, and what it is doing.
+    pub internet: bool,
+    pub internet_status: Option<String>,
 }
 
 /// A button's action.
@@ -47,6 +51,10 @@ pub enum Action {
     Share,
     Copy,
     Stop,
+    /// Share the same world on the internet through iroh.
+    ShareInternet,
+    /// Stop the internet share, keeping the invite code.
+    StopInternet,
     /// Open the troubleshooting page.
     Help,
     Done,
@@ -127,6 +135,39 @@ fn layout(
             active: true,
         });
         y += 30.0;
+        // Share the same world on the internet: the iroh path, with no port
+        // forwarding. Its status says what the route is doing.
+        buttons.push(Button {
+            x: cx - 154.0,
+            y,
+            w: if view.internet { 150.0 } else { 308.0 },
+            label: if view.internet {
+                tr("horizon.friends.internet_stop", "Stop Internet")
+            } else {
+                tr("horizon.friends.internet_share", "Share on Internet")
+            },
+            action: if view.internet {
+                Action::StopInternet
+            } else {
+                Action::ShareInternet
+            },
+            active: true,
+        });
+        if view.internet {
+            buttons.push(Button {
+                x: cx + 4.0,
+                y,
+                w: 150.0,
+                label: tr("horizon.friends.internet_copied", "Copy Address"),
+                action: Action::Copy,
+                active: view.internet_status.is_some(),
+            });
+        }
+        y += 24.0;
+        if let Some(status) = &view.internet_status {
+            add(&mut lines, status, grey(), &mut y);
+            y += 4.0;
+        }
         if view.code.is_some() {
             // Who can join: grey when friends anywhere can, white (it asks
             // for something) when only the LAN and VPNs can.
@@ -170,6 +211,17 @@ fn layout(
             w: 200.0,
             label: tr("horizon.friends.start_sharing", "Start Sharing"),
             action: Action::Share,
+            active: view.shown,
+        });
+        buttons.push(Button {
+            x: cx - 100.0,
+            y: y + 32.0,
+            w: 200.0,
+            label: tr(
+                "horizon.friends.internet_share",
+                "Share on Internet",
+            ),
+            action: Action::ShareInternet,
             active: view.shown,
         });
     }

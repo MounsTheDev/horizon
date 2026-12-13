@@ -1,0 +1,23 @@
+[package]
+name = "horizon-lan-iroh"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Internet LAN sharing over iroh: hole punching, relay fallback, stable endpoint addresses"
+
+[dependencies]
+iroh = "1.6"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+getrandom = "0.3"
+sha2 = "0.10"
+# This machine's addresses (LAN, VPNs such as Tailscale), so a friend on the
+# same network joins without asking DNS anything.
+if-addrs = "0.15"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+iroh = "1.6"
+
+[lints]
+workspace = true
