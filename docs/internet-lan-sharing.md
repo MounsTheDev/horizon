@@ -109,8 +109,13 @@ When the share cannot start, the reason is in chat rather than in a log file, fo
 | `crates/horizon-client/src/game/network/friends/screen.rs` | the **Share on Internet** button |
 | `third_party/iroh/` | iroh 1.6.0 built without its `cdylib` (see the README there) |
 
-The feature is `internet-share` in `horizon-client`'s `Cargo.toml`, on by default through
-`horizon-extras`. Without it the game compiles as before and the button does nothing.
+The feature is `internet-share`, on by default through `horizon-extras`. It has two halves, and
+both need it: the host's (`game/network/internet_share.rs`, in `horizon-client`) and the guest's
+(`net.rs`, which `horizon-client` only re-exports from `horizon-client-lib`), so the feature
+forwards to `horizon-client-lib/internet-share`. Without either half the game compiles as before,
+the button does nothing, and a pasted code is refused by name rather than dialled as a host name —
+`net::is_share` is a prefix test that needs no tunnel, so a code is masked in the log in every
+build.
 
 ## Robustness
 

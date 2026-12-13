@@ -905,25 +905,29 @@ impl Drop for Session {
 /// everything after is a plain join.
 pub const FRIEND: &str = tunnel::PREFIX;
 
-/// Whether `address` is a share-on-the-internet join code (`hzn1-…`): the
-/// open world's address plus a secret, dialled over iroh instead of a socket
-/// (game/network/internet_share.rs, docs/internet-lan-sharing.md). Always
-/// false without the `internet-share` feature, so an address typed into
-/// Direct Connection is a server address there, as before.
+/// The prefix every share-on-the-internet join code carries (`hzn1-…`), from
+/// `horizon_lan_iroh::address::PREFIX`.
+pub const SHARE: &str = "hzn1";
+
+/// Whether `address` is a share-on-the-internet join code (`hzn1-…`): the open
+/// world's address plus a secret, dialled over iroh instead of a socket
+/// (game/network/internet_share.rs, docs/internet-lan-sharing.md).
+///
+/// The test is a prefix and a dash, which needs no tunnel, so it holds in every
+/// build: a code is masked in the log and never dialled as a server address,
+/// whether or not this one can join it. Joining one needs the `internet-share`
+/// feature, and [`join_share`] says so where it is missing.
 ///
 /// These are handled here rather than through a hook's [`tunnel::Resolver`]:
 /// the transport is the engine's own crate, and, like Play with Friends,
 /// hosting needs no hook (the host end dials the LAN port over loopback).
 pub fn is_share(address: &str) -> bool {
-    #[cfg(feature = "internet-share")]
-    {
-        horizon_lan_iroh::is_code(address)
-    }
-    #[cfg(not(feature = "internet-share"))]
-    {
-        let _ = address;
-        false
-    }
+    let mut chars = address.trim_start().chars();
+    SHARE
+        .chars()
+        .all(|want| chars.next().is_some_and(|c| c.eq_ignore_ascii_case(&want)))
+        && chars.next() == Some('-')
+        && chars.next().is_some()
 }
 
 /// Whether `code` is an invite code; with `full`, only a full one (a short
@@ -1025,6 +1029,18 @@ fn join_friend(
 /// session the loopback port iroh exposes it on, which is then joined like
 /// any local server (docs/internet-lan-sharing.md). The tunnel keeps itself
 /// alive for as long as the join lasts.
+#[cfg(not(feature = "internet-share"))]
+fn join_share(
+    _code: &str,
+    _lang: &Language,
+    _send: &ingress::Producer<Event>,
+) -> Result<(String, u16, Vec<u8>), Reason> {
+    Err(Reason::plain(
+        "This build can't join a world shared on the internet: it was built without internet \
+         sharing.",
+    ))
+}
+
 #[cfg(feature = "internet-share")]
 fn join_share(
     code: &str,
@@ -1325,7 +1341,6 @@ fn run(
         let tunnelled = address.starts_with(FRIEND) || is_share(address);
         let (host, port, token) = match address.strip_prefix(FRIEND) {
             Some(code) => join_friend(code, lang, send)?,
-            #[cfg(feature = "internet-share")]
             None if is_share(address) => join_share(address, lang, send)?,
             None => {
                 let target = if lan {
